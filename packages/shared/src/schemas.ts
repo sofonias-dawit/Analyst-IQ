@@ -1,0 +1,200 @@
+import { z } from 'zod';
+import {
+  AiProviderType,
+  GlobalRole,
+  ProjectRole,
+  ProjectStatus,
+  TargetErp,
+} from './enums';
+
+export const passwordSchema = z
+  .string()
+  .min(10, 'Password must be at least 10 characters long.')
+  .max(128, 'Password must be at most 128 characters long.');
+
+export const emailSchema = z.string().trim().toLowerCase().email('Please provide a valid email.');
+
+export const registerSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  fullName: z.string().trim().min(2, 'Full name is required.').max(120),
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Password is required.'),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const passwordResetRequestSchema = z.object({
+  email: emailSchema,
+});
+export type PasswordResetRequestInput = z.infer<typeof passwordResetRequestSchema>;
+
+export const passwordResetConfirmSchema = z.object({
+  token: z.string().min(16, 'Invalid reset token.'),
+  newPassword: passwordSchema,
+});
+export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;
+
+export const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(120).optional(),
+    currentPassword: z.string().min(1).optional(),
+    newPassword: passwordSchema.optional(),
+  })
+  .refine((data) => !(data.newPassword && !data.currentPassword), {
+    message: 'Current password is required to set a new password.',
+    path: ['currentPassword'],
+  });
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const updateAdminUserSchema = z.object({
+  globalRole: z.nativeEnum(GlobalRole).optional(),
+  isActive: z.boolean().optional(),
+});
+export type UpdateAdminUserInput = z.infer<typeof updateAdminUserSchema>;
+
+export const createProjectSchema = z.object({
+  name: z.string().trim().min(2, 'Project name must be at least 2 characters.').max(120),
+  description: z.string().trim().max(2000).optional(),
+  targetErp: z.nativeEnum(TargetErp).default(TargetErp.ODOO),
+});
+export type CreateProjectInput = z.infer<typeof createProjectSchema>;
+
+export const updateProjectSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  targetErp: z.nativeEnum(TargetErp).optional(),
+});
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+
+export const archiveProjectSchema = z.object({
+  status: z.nativeEnum(ProjectStatus),
+});
+export type ArchiveProjectInput = z.infer<typeof archiveProjectSchema>;
+
+export const addProjectMemberSchema = z.object({
+  email: emailSchema,
+  role: z.nativeEnum(ProjectRole).default(ProjectRole.ANALYST),
+});
+export type AddProjectMemberInput = z.infer<typeof addProjectMemberSchema>;
+
+export const updateProjectMemberSchema = z.object({
+  role: z.nativeEnum(ProjectRole),
+});
+export type UpdateProjectMemberInput = z.infer<typeof updateProjectMemberSchema>;
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().max(200).optional(),
+});
+export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+
+export const projectListQuerySchema = paginationQuerySchema.extend({
+  status: z.nativeEnum(ProjectStatus).optional(),
+});
+export type ProjectListQuery = z.infer<typeof projectListQuerySchema>;
+
+export const updateAiSettingsSchema = z.object({
+  provider: z.nativeEnum(AiProviderType).optional(),
+  allowExternalEgress: z.boolean().optional(),
+  ollamaBaseUrl: z.string().url().optional(),
+  chatModel: z.string().trim().min(1).max(120).optional(),
+  embedModel: z.string().trim().min(1).max(120).optional(),
+  requestTimeoutMs: z.number().int().min(5000).max(600000).optional(),
+  maxUploadMb: z.number().int().min(1).max(200).optional(),
+});
+export type UpdateAiSettingsInput = z.infer<typeof updateAiSettingsSchema>;
+
+export interface ApiErrorEnvelope {
+  statusCode: number;
+  error: string;
+  message: string;
+  details?: Array<{ field?: string; reason: string }>;
+  requestId?: string;
+  timestamp: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  fullName: string;
+  globalRole: GlobalRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  targetErp: TargetErp;
+  status: ProjectStatus;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  memberCount: number;
+  documentCount: number;
+  requirementCount: number;
+  approvedRequirementCount: number;
+  pendingReviewCount: number;
+  openFindingCount: number;
+  artifactCount: number;
+  myRole: ProjectRole | null;
+}
+
+export interface DashboardSummary {
+  totalProjects: number;
+  activeProjects: number;
+  uploadedDocuments: number;
+  extractedRequirements: number;
+  approvedRequirements: number;
+  pendingReviews: number;
+  detectedConflicts: number;
+  generatedDocuments: number;
+  projectProgress: Array<{
+    id: string;
+    name: string;
+    targetErp: TargetErp;
+    documentCount: number;
+    requirementCount: number;
+    approvedRequirementCount: number;
+    approvalPercentage: number;
+  }>;
+  recentActivity: Array<{
+    id: string;
+    projectId: string | null;
+    projectName: string | null;
+    actorName: string | null;
+    action: string;
+    entityType: string;
+    entityId: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface AiSettingsView {
+  provider: AiProviderType;
+  allowExternalEgress: boolean;
+  ollamaBaseUrl: string;
+  chatModel: string;
+  embedModel: string;
+  requestTimeoutMs: number;
+  maxUploadMb: number;
+  externalWarningActive: boolean;
+}

@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+docs/
+Project_Master_Prompt.md
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Uploaded files & local data
+data/
+uploads/
+*.pdf.tmp
+*.docx.tmp
+
+# Logs & coverage
+logs/
+*.log
+npm-debug.log*
+coverage/
+.turbo/
+
+# Testing artifacts
+playwright-report/
+test-results/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/

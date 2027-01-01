@@ -1,0 +1,654 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum GlobalRole {
+  ADMIN
+  BUSINESS_ANALYST
+  REVIEWER
+}
+
+enum ProjectRole {
+  OWNER
+  ANALYST
+  REVIEWER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum TargetErp {
+  ODOO
+  SAP
+  DYNAMICS_365
+  ERPNEXT
+  OTHER
+}
+
+enum DocumentType {
+  BRS
+  SRS
+  BUSINESS_MANUAL
+  PROCEDURE_MANUAL
+  SOP
+  POLICY
+  OPERATIONAL_MANUAL
+  USER_MANUAL
+  ORG_STRUCTURE
+  PROCESS_DOC
+  FUNCTIONAL_SPEC
+  BUSINESS_FORM
+  AUDIT_REPORT
+  EXISTING_SYSTEM_DOC
+  OTHER
+}
+
+enum FileFormat {
+  PDF
+  DOCX
+  TXT
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  ANALYZED
+  FAILED
+}
+
+enum JobType {
+  PARSE_AND_EMBED
+  EXTRACT_ENTITIES
+  DETECT_CONFLICTS
+  GENERATE_BRS
+  GENERATE_SRS
+  GENERATE_STORIES
+  GENERATE_TESTS
+  EXPORT_ARTIFACT
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum GroundingType {
+  EXPLICIT
+  INFERRED
+  SUGGESTED
+  MISSING_UNCLEAR
+}
+
+enum ActorType {
+  ROLE
+  DEPARTMENT
+  SYSTEM
+  EXTERNAL
+}
+
+enum RequirementType {
+  BUSINESS
+  FUNCTIONAL
+  NON_FUNCTIONAL
+  DATA
+  INTEGRATION
+  VALIDATION
+}
+
+enum RequirementStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum RequirementOrigin {
+  AI_EXTRACTED
+  MANUAL
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FindingType {
+  CONTRADICTION
+  DUPLICATE
+  MISSING_APPROVAL
+  UNDEFINED_ACTOR
+  UNCLEAR_RESPONSIBILITY
+  MISSING_EXCEPTION
+  TERMINOLOGY_INCONSISTENCY
+  BRS_SRS_MISMATCH
+  UNSUPPORTED_REQ
+  CLARIFICATION_QUESTION
+}
+
+enum FindingSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FindingStatus {
+  OPEN
+  ACCEPTED
+  DISMISSED
+  RESOLVED
+}
+
+enum ArtifactType {
+  BRS
+  SRS
+  USER_STORIES
+  TEST_CASES
+  GAP_REPORT
+  RTM
+}
+
+enum ArtifactStatus {
+  DRAFT
+  FINALIZED
+}
+
+enum RevisionChangeType {
+  CREATED
+  UPDATED
+  STATUS_CHANGED
+  APPROVED
+  REJECTED
+}
+
+// ---------------------------------------------------------------------------
+// Identity & Access
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  globalRole   GlobalRole @default(BUSINESS_ANALYST) @map("global_role")
+  isActive     Boolean    @default(true) @map("is_active")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  createdProjects     Project[]            @relation("ProjectCreator")
+  memberships         ProjectMember[]
+  uploadedDocuments   Document[]           @relation("DocumentCreator")
+  uploadedVersions    DocumentVersion[]    @relation("VersionUploader")
+  createdJobs         AnalysisJob[]
+  createdRequirements Requirement[]        @relation("RequirementCreator")
+  reviewedReqs        Requirement[]        @relation("RequirementReviewer")
+  comments            RequirementComment[]
+  revisions           RequirementRevision[]
+  reviewedFindings    AnalysisFinding[]
+  generatedArtifacts  GeneratedArtifact[]  @relation("ArtifactGenerator")
+  finalizedArtifacts  GeneratedArtifact[]  @relation("ArtifactFinalizer")
+  activityLogs        ActivityLog[]
+  updatedSettings     SystemSetting[]
+
+  @@map("users")
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  familyId         String    @map("family_id")
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------
+
+model Project {
+  id          String        @id @default(uuid())
+  name        String
+  slug        String        @unique
+  description String?
+  targetErp   TargetErp     @default(ODOO) @map("target_erp")
+  status      ProjectStatus @default(ACTIVE)
+  createdById String        @map("created_by_id")
+  archivedAt  DateTime?     @map("archived_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  createdBy         User                @relation("ProjectCreator", fields: [createdById], references: [id])
+  members           ProjectMember[]
+  counters          ProjectCounter[]
+  documents         Document[]
+  chunks            DocumentChunk[]
+  analysisJobs      AnalysisJob[]
+  actors            BusinessActor[]
+  processes         BusinessProcess[]
+  businessRules     BusinessRule[]
+  requirements      Requirement[]
+  findings          AnalysisFinding[]
+  generatedArtifacts GeneratedArtifact[]
+  activityLogs      ActivityLog[]
+
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String      @id @default(uuid())
+  projectId String      @map("project_id")
+  userId    String      @map("user_id")
+  role      ProjectRole @default(ANALYST)
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model ProjectCounter {
+  projectId  String @map("project_id")
+  entityType String @map("entity_type")
+  nextNumber Int    @default(1) @map("next_number")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, entityType])
+  @@map("project_counters")
+}
+
+// ---------------------------------------------------------------------------
+// Documents & Parsing
+// ---------------------------------------------------------------------------
+
+model Document {
+  id               String         @id @default(uuid())
+  projectId        String         @map("project_id")
+  title            String
+  documentType     DocumentType   @default(OTHER) @map("document_type")
+  currentVersionId String?        @map("current_version_id")
+  status           DocumentStatus @default(UPLOADED)
+  createdById      String         @map("created_by_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  project   Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User                @relation("DocumentCreator", fields: [createdById], references: [id])
+  versions  DocumentVersion[]
+  sources   RequirementSource[]
+
+  @@index([projectId, status])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id               String     @id @default(uuid())
+  documentId       String     @map("document_id")
+  versionNumber    Int        @map("version_number")
+  originalFilename String     @map("original_filename")
+  fileFormat       FileFormat @map("file_format")
+  mimeType         String     @map("mime_type")
+  sizeBytes        Int        @map("size_bytes")
+  sha256           String
+  storageKey       String     @map("storage_key")
+  pageCount        Int?       @map("page_count")
+  extractionMeta   Json?      @map("extraction_meta")
+  errorMessage     String?    @map("error_message")
+  uploadedById     String     @map("uploaded_by_id")
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  document   Document            @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy User                @relation("VersionUploader", fields: [uploadedById], references: [id])
+  chunks     DocumentChunk[]
+  jobs       AnalysisJob[]
+  sources    RequirementSource[]
+
+  @@unique([documentId, versionNumber])
+  @@map("document_versions")
+}
+
+model DocumentChunk {
+  id                String                      @id @default(uuid())
+  documentVersionId String                      @map("document_version_id")
+  projectId         String                      @map("project_id")
+  chunkIndex        Int                         @map("chunk_index")
+  content           String
+  tokenCount        Int                         @map("token_count")
+  pageStart         Int?                        @map("page_start")
+  pageEnd           Int?                        @map("page_end")
+  headingPath       String[]                    @default([]) @map("heading_path")
+  paragraphIndex    Int?                        @map("paragraph_index")
+  sourceRef         Json                        @map("source_ref")
+  // pgvector column (768 dims for nomic-embed-text; see ADR / D-07)
+  embedding         Unsupported("vector(768)")?
+  createdAt         DateTime                    @default(now()) @map("created_at")
+
+  documentVersion DocumentVersion     @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sources         RequirementSource[]
+  actors          BusinessActor[]
+  processes       BusinessProcess[]
+  rules           BusinessRule[]
+
+  @@index([projectId, documentVersionId, chunkIndex])
+  @@map("document_chunks")
+}
+
+model AnalysisJob {
+  id                String    @id @default(uuid())
+  projectId         String    @map("project_id")
+  documentVersionId String?   @map("document_version_id")
+  jobType           JobType   @map("job_type")
+  status            JobStatus @default(QUEUED)
+  progress          Int       @default(0)
+  modelName         String?   @map("model_name")
+  promptVersion     String?   @map("prompt_version")
+  attempts          Int       @default(0)
+  errorCode         String?   @map("error_code")
+  errorMessage      String?   @map("error_message")
+  startedAt         DateTime? @map("started_at")
+  finishedAt        DateTime? @map("finished_at")
+  createdById       String    @map("created_by_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion? @relation(fields: [documentVersionId], references: [id], onDelete: SetNull)
+  createdBy       User             @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, status, createdAt(sort: Desc)])
+  @@map("analysis_jobs")
+}
+
+// ---------------------------------------------------------------------------
+// Extracted Knowledge & Requirements
+// ---------------------------------------------------------------------------
+
+model BusinessActor {
+  id               String            @id @default(uuid())
+  projectId        String            @map("project_id")
+  code             String
+  name             String
+  actorType        ActorType         @default(ROLE) @map("actor_type")
+  responsibilities String?
+  groundingType    GroundingType     @default(EXPLICIT) @map("grounding_type")
+  reviewStatus     RequirementStatus @default(DRAFT) @map("review_status")
+  sourceChunkId    String?           @map("source_chunk_id")
+  sourceRef        Json?             @map("source_ref")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceChunk  DocumentChunk? @relation(fields: [sourceChunkId], references: [id], onDelete: SetNull)
+  requirements Requirement[]
+
+  @@unique([projectId, code])
+  @@map("business_actors")
+}
+
+model BusinessProcess {
+  id            String            @id @default(uuid())
+  projectId     String            @map("project_id")
+  code          String
+  name          String
+  description   String?
+  groundingType GroundingType     @default(EXPLICIT) @map("grounding_type")
+  reviewStatus  RequirementStatus @default(DRAFT) @map("review_status")
+  sourceChunkId String?           @map("source_chunk_id")
+  sourceRef     Json?             @map("source_ref")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceChunk  DocumentChunk? @relation(fields: [sourceChunkId], references: [id], onDelete: SetNull)
+  rules        BusinessRule[]
+  requirements Requirement[]
+
+  @@unique([projectId, code])
+  @@map("business_processes")
+}
+
+model BusinessRule {
+  id                String            @id @default(uuid())
+  projectId         String            @map("project_id")
+  code              String
+  statement         String
+  conditionText     String?           @map("condition_text")
+  approvalThreshold String?           @map("approval_threshold")
+  processId         String?           @map("process_id")
+  groundingType     GroundingType     @default(EXPLICIT) @map("grounding_type")
+  reviewStatus      RequirementStatus @default(DRAFT) @map("review_status")
+  sourceChunkId     String?           @map("source_chunk_id")
+  sourceRef         Json?             @map("source_ref")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  process     BusinessProcess? @relation(fields: [processId], references: [id], onDelete: SetNull)
+  sourceChunk DocumentChunk?   @relation(fields: [sourceChunkId], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, code])
+  @@map("business_rules")
+}
+
+model Requirement {
+  id              String            @id @default(uuid())
+  projectId       String            @map("project_id")
+  code            String
+  title           String
+  description     String
+  requirementType RequirementType   @default(BUSINESS) @map("requirement_type")
+  priority        Priority          @default(MEDIUM)
+  status          RequirementStatus @default(DRAFT)
+  groundingType   GroundingType     @default(EXPLICIT) @map("grounding_type")
+  origin          RequirementOrigin @default(AI_EXTRACTED)
+  processId       String?           @map("process_id")
+  actorId         String?           @map("actor_id")
+  version         Int               @default(1)
+  confidenceScore Float?            @map("confidence_score")
+  createdById     String?           @map("created_by_id")
+  reviewedById    String?           @map("reviewed_by_id")
+  reviewedAt      DateTime?         @map("reviewed_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  process    BusinessProcess?      @relation(fields: [processId], references: [id], onDelete: SetNull)
+  actor      BusinessActor?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdBy  User?                 @relation("RequirementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy User?                 @relation("RequirementReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  sources    RequirementSource[]
+  comments   RequirementComment[]
+  revisions  RequirementRevision[]
+
+  @@unique([projectId, code])
+  @@index([projectId, status])
+  @@index([projectId, requirementType])
+  @@index([projectId, groundingType])
+  @@index([projectId, priority])
+  @@map("requirements")
+}
+
+model RequirementSource {
+  id                String   @id @default(uuid())
+  requirementId     String   @map("requirement_id")
+  documentId        String   @map("document_id")
+  documentVersionId String   @map("document_version_id")
+  chunkId           String?  @map("chunk_id")
+  sourceRef         Json     @map("source_ref")
+  quote             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  requirement     Requirement     @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  document        Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  chunk           DocumentChunk?  @relation(fields: [chunkId], references: [id], onDelete: SetNull)
+
+  @@index([requirementId])
+  @@map("requirement_sources")
+}
+
+model RequirementComment {
+  id            String   @id @default(uuid())
+  requirementId String   @map("requirement_id")
+  authorId      String   @map("author_id")
+  body          String
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([requirementId])
+  @@map("requirement_comments")
+}
+
+model RequirementRevision {
+  id            String             @id @default(uuid())
+  requirementId String             @map("requirement_id")
+  changedById   String?            @map("changed_by_id")
+  changeType    RevisionChangeType @map("change_type")
+  previousData  Json?              @map("previous_data")
+  newData       Json               @map("new_data")
+  note          String?
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  changedBy   User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([requirementId, createdAt(sort: Desc)])
+  @@map("requirement_revisions")
+}
+
+// ---------------------------------------------------------------------------
+// Findings & Generated Artifacts
+// ---------------------------------------------------------------------------
+
+model AnalysisFinding {
+  id                     String          @id @default(uuid())
+  projectId              String          @map("project_id")
+  code                   String
+  findingType            FindingType     @map("finding_type")
+  severity               FindingSeverity @default(MEDIUM)
+  title                  String
+  description            String
+  evidence               Json?
+  suggestedClarification String?         @map("suggested_clarification")
+  status                 FindingStatus   @default(OPEN)
+  relatedRequirementIds  String[]        @default([]) @map("related_requirement_ids")
+  sourceRef              Json?           @map("source_ref")
+  reviewedById           String?         @map("reviewed_by_id")
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewedBy User?   @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, code])
+  @@index([projectId, status])
+  @@map("analysis_findings")
+}
+
+model GeneratedArtifact {
+  id             String         @id @default(uuid())
+  projectId      String         @map("project_id")
+  artifactType   ArtifactType   @map("artifact_type")
+  title          String
+  versionNumber  Int            @default(1) @map("version_number")
+  status         ArtifactStatus @default(DRAFT)
+  contentJson    Json           @map("content_json")
+  sourceSnapshot Json?          @map("source_snapshot")
+  modelName      String?        @map("model_name")
+  generatedById  String         @map("generated_by_id")
+  finalizedById  String?        @map("finalized_by_id")
+  finalizedAt    DateTime?      @map("finalized_at")
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  generatedBy User    @relation("ArtifactGenerator", fields: [generatedById], references: [id])
+  finalizedBy User?   @relation("ArtifactFinalizer", fields: [finalizedById], references: [id], onDelete: SetNull)
+
+  @@index([projectId, artifactType])
+  @@map("generated_artifacts")
+}
+
+// ---------------------------------------------------------------------------
+// Activity Logs & Runtime Settings
+// ---------------------------------------------------------------------------
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  projectId  String?  @map("project_id")
+  actorId    String?  @map("actor_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("activity_logs")
+}
+
+model SystemSetting {
+  key         String   @id
+  valueJson   Json     @map("value_json")
+  updatedById String?  @map("updated_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}

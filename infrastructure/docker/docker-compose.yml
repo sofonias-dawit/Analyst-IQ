@@ -1,0 +1,101 @@
+# AnalystIQ — Local Development & Self-Hosted Stack
+# Run: docker compose -f infrastructure/docker/docker-compose.yml up -d
+# Optional local Ollama container: add --profile local-ai
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: analystiq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-analystiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-analystiq_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-analystiq}
+    ports:
+      - '5432:5432'
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init-pgvector.sql:/docker-entrypoint-initdb.d/01-pgvector.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-analystiq} -d ${POSTGRES_DB:-analystiq}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: analystiq-valkey
+    restart: unless-stopped
+    command: ['valkey-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: analystiq-ollama
+    profiles: ['local-ai']
+    restart: unless-stopped
+    ports:
+      - '11434:11434'
+    volumes:
+      - ollama_data:/root/.ollama
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.api
+    container_name: analystiq-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-analystiq}:${POSTGRES_PASSWORD:-analystiq_dev_password}@postgres:5432/${POSTGRES_DB:-analystiq}?schema=public
+      REDIS_URL: redis://valkey:6379
+      API_PORT: 4000
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production-minimum-32-characters-long}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ALLOW_OPEN_REGISTRATION: ${ALLOW_OPEN_REGISTRATION:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_ALLOW_EXTERNAL_EGRESS: ${AI_ALLOW_EXTERNAL_EGRESS:-false}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:8b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      STORAGE_LOCAL_PATH: /data/uploads
+    ports:
+      - '4000:4000'
+    volumes:
+      - uploads_data:/data/uploads
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    container_name: analystiq-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - '3000:3000'
+
+volumes:
+  pg_data:
+  valkey_data:
+  uploads_data:
+  ollama_data:
