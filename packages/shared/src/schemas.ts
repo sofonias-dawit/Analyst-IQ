@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import {
   AiProviderType,
+  DocumentStatus,
+  DocumentType,
+  FileFormat,
   GlobalRole,
   ProjectRole,
   ProjectStatus,
@@ -197,4 +200,79 @@ export interface AiSettingsView {
   requestTimeoutMs: number;
   maxUploadMb: number;
   externalWarningActive: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 — Documents, Chunks & Analysis Jobs
+// ---------------------------------------------------------------------------
+
+export const updateDocumentSchema = z.object({
+  title: z.string().trim().min(2).max(200).optional(),
+  documentType: z.nativeEnum(DocumentType).optional(),
+});
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
+
+export interface SourceReference {
+  label: string;
+  excerpt: string;
+  pageStart?: number;
+  pageEnd?: number;
+  headingPath?: string[];
+  paragraphIndex?: number;
+  quoteVerified?: boolean;
+}
+
+export interface DocumentVersionView {
+  id: string;
+  versionNumber: number;
+  originalFilename: string;
+  fileFormat: FileFormat;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  pageCount: number | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  documentType: DocumentType;
+  status: DocumentStatus;
+  currentVersionId: string | null;
+  latestVersion: DocumentVersionView | null;
+  versionCount: number;
+  chunkCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DocumentChunkView {
+  id: string;
+  chunkIndex: number;
+  content: string;
+  tokenCount: number;
+  pageStart: number | null;
+  pageEnd: number | null;
+  headingPath: string[];
+  paragraphIndex: number | null;
+  sourceRef: SourceReference;
+}
+
+export interface AnalysisJobView {
+  id: string;
+  projectId: string;
+  documentVersionId: string | null;
+  jobType: string;
+  status: string;
+  progress: number;
+  modelName: string | null;
+  attempts: number;
+  errorCode: string | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
 }

@@ -87,6 +87,26 @@ export class SettingsController {
     };
   }
 
+  @Roles(GlobalRole.ADMIN)
+  @Get('ai/models')
+  async listOllamaModels() {
+    const config = await this.loadSettings();
+    const base = config.ollamaBaseUrl.replace(/\/$/, '');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(`${base}/api/tags`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) {
+        return { ok: false, models: [], message: `Ollama responded HTTP ${res.status}` };
+      }
+      const body = (await res.json()) as { models?: Array<{ name: string }> };
+      return { ok: true, models: (body.models ?? []).map((m) => m.name) };
+    } catch {
+      return { ok: false, models: [], message: 'Ollama server is unreachable.' };
+    }
+  }
+
   private async loadSettings(): Promise<StoredAiSettings> {
     const env = getEnv();
     const row = await this.prisma.systemSetting.findUnique({

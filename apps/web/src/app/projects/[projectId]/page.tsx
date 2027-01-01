@@ -109,6 +109,9 @@ export default function ProjectDetailPage() {
             <ArrowLeft className="h-4 w-4" />
             Projects
           </Link>
+          <Link href={`/projects/${projectId}/documents`} className="btn-primary">
+            Documents & Analysis
+          </Link>
           {isOwner && project && (
             <button type="button" onClick={toggleArchive} className="btn-secondary">
               {project.status === ProjectStatus.ACTIVE ? (

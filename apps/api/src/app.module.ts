@@ -6,10 +6,14 @@ import { CsrfGuard } from './common/guards/csrf.guard';
 import { GlobalRoleGuard } from './common/guards/global-role.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PrismaModule } from './common/prisma/prisma.service';
+import { StorageModule } from './common/storage/storage.adapter';
 import { AuthModule } from './modules/auth/auth.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DocumentsModule } from './modules/documents/documents.module';
 import { ExtensionsModule } from './modules/extensions/extensions.module';
+import { ExtractionModule } from './modules/extraction/extraction.module';
 import { HealthModule } from './modules/health/health.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { UsersModule } from './modules/users/users.module';
@@ -18,6 +22,7 @@ import { UsersModule } from './modules/users/users.module';
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     PrismaModule,
+    StorageModule,
     ExtensionsModule,
     HealthModule,
     AuthModule,
@@ -25,6 +30,9 @@ import { UsersModule } from './modules/users/users.module';
     ProjectsModule,
     DashboardModule,
     SettingsModule,
+    JobsModule,
+    DocumentsModule,
+    ExtractionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

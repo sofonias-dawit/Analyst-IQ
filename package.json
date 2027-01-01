@@ -13,7 +13,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "npm run build --workspace=@analystiq/shared && npm run build --workspace=@analystiq/core && npm run build --workspace=@analystiq/api && npm run build --workspace=@analystiq/web",
+    "build": "npm run build --workspace=@analystiq/shared && npm run build --workspace=@analystiq/core && npm run build --workspace=@analystiq/document-engine && npm run build --workspace=@analystiq/ai-engine && npm run build --workspace=@analystiq/api && npm run build --workspace=@analystiq/web",
     "dev:api": "npm run dev --workspace=@analystiq/api",
     "dev:web": "npm run dev --workspace=@analystiq/web",
     "typecheck": "npm run typecheck --workspaces --if-present",

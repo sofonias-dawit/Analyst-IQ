@@ -23,10 +23,12 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
-      - name: Build shared & core packages
+      - name: Build packages
         run: |
           npm run build --workspace=@analystiq/shared
           npm run build --workspace=@analystiq/core
+          npm run build --workspace=@analystiq/document-engine
+          npm run build --workspace=@analystiq/ai-engine
 
       - name: Typecheck
         run: npm run typecheck
