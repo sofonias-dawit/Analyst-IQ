@@ -145,6 +145,22 @@ export default function SplitScreenAnalyzePage() {
     await loadAll();
   }
 
+  async function updateRuleStatus(id: string, reviewStatus: RequirementStatus) {
+    await apiFetch(`/projects/${projectId}/business-rules/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reviewStatus }),
+    });
+    await loadAll();
+  }
+
+  async function updateActorStatus(id: string, reviewStatus: RequirementStatus) {
+    await apiFetch(`/projects/${projectId}/actors/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reviewStatus }),
+    });
+    await loadAll();
+  }
+
   return (
     <AppShell
       title="Split-Screen Analysis Workspace"
@@ -330,6 +346,23 @@ export default function SplitScreenAnalyzePage() {
                         Threshold: {rule.approvalThreshold}
                       </div>
                     )}
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <StatusBadge status={rule.reviewStatus} />
+                      <button
+                        type="button"
+                        onClick={() => updateRuleStatus(rule.id, RequirementStatus.APPROVED)}
+                        className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-emerald-700"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateRuleStatus(rule.id, RequirementStatus.REJECTED)}
+                        className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-rose-700"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
                 ))}
 
@@ -357,6 +390,23 @@ export default function SplitScreenAnalyzePage() {
                     {actor.responsibilities && (
                       <p className="mt-1 text-textSecondary">{actor.responsibilities}</p>
                     )}
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <StatusBadge status={actor.reviewStatus} />
+                      <button
+                        type="button"
+                        onClick={() => updateActorStatus(actor.id, RequirementStatus.APPROVED)}
+                        className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-emerald-700"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateActorStatus(actor.id, RequirementStatus.REJECTED)}
+                        className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-rose-700"
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </div>
                 ))}
 

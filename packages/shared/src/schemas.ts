@@ -174,6 +174,8 @@ export interface DashboardSummary {
   pendingReviews: number;
   detectedConflicts: number;
   generatedDocuments: number;
+  requirementsByStatus: Record<RequirementStatus, number>;
+  requirementsByGrounding: Record<GroundingType, number>;
   projectProgress: Array<{
     id: string;
     name: string;
@@ -193,6 +195,33 @@ export interface DashboardSummary {
     entityId: string | null;
     createdAt: string;
   }>;
+}
+
+export const bulkReviewRequirementsSchema = z.object({
+  requirementIds: z.array(z.string().uuid()).min(1).max(100),
+  status: z.nativeEnum(RequirementStatus),
+  note: z.string().trim().max(500).optional(),
+});
+export type BulkReviewRequirementsInput = z.infer<typeof bulkReviewRequirementsSchema>;
+
+export interface GlobalSearchResult {
+  projects: Array<{ id: string; name: string; targetErp: TargetErp }>;
+  documents: Array<{ id: string; projectId: string; title: string; status: DocumentStatus }>;
+  requirements: Array<{
+    id: string;
+    projectId: string;
+    code: string;
+    title: string;
+    status: RequirementStatus;
+  }>;
+}
+
+export interface AiTestConnectionResult {
+  ok: boolean;
+  provider: AiProviderType;
+  latencyMs: number;
+  message: string;
+  models?: string[];
 }
 
 export interface AiSettingsView {

@@ -21,6 +21,7 @@ import {
   type DocumentSummary,
 } from '@analystiq/shared';
 import { AppShell } from '@/components/app-shell';
+import { useToast } from '@/components/toast-provider';
 import { apiFetch, ApiClientError } from '@/lib/api';
 
 const STATUS_BADGE: Record<DocumentStatus, string> = {
@@ -35,11 +36,13 @@ const API_BASE =
 
 export default function ProjectDocumentsPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { notify } = useToast();
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
   const [jobs, setJobs] = useState<AnalysisJobView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [documentType, setDocumentType] = useState<DocumentType>(DocumentType.PROCEDURE_MANUAL);
@@ -114,11 +117,30 @@ export default function ProjectDocumentsPage() {
     }
   }
 
+  async function handleUploadVersion(docId: string, newFile: File | undefined) {
+    if (!newFile) return;
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append('file', newFile);
+      await apiFetch(`/projects/${projectId}/documents/${docId}/versions`, {
+        method: 'POST',
+        body: form,
+      });
+      notify(`Uploaded new version (${newFile.name}).`);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Version upload failed.');
+    }
+  }
+
   async function handleDelete(docId: string) {
+    if (!window.confirm('Delete this document and its stored files permanently?')) return;
     setError(null);
     try {
       await apiFetch(`/projects/${projectId}/documents/${docId}`, { method: 'DELETE' });
       if (previewDoc?.id === docId) setPreviewDoc(null);
+      notify('Document deleted.');
       await load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to delete document.');
@@ -161,13 +183,39 @@ export default function ProjectDocumentsPage() {
         {showUpload && (
           <form onSubmit={handleUpload} className="card space-y-4 p-5">
             <h2 className="text-sm font-semibold text-textPrimary">Upload Operational Document</h2>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) setFile(dropped);
+              }}
+              className={`rounded-xl border-2 border-dashed p-5 text-center text-xs transition ${
+                dragging
+                  ? 'border-accent bg-blue-50/70 dark:bg-blue-950/30'
+                  : 'border-borderSubtle bg-canvas'
+              }`}
+            >
+              <Upload className="mx-auto mb-1.5 h-5 w-5 text-slate-400" />
+              <p className="font-medium text-textPrimary">
+                {file
+                  ? `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`
+                  : 'Drag & drop a PDF, Word (.docx), or TXT file here'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-textSecondary">or use the file picker below</p>
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-textSecondary">
                   File (.pdf, .docx, .txt)
                 </label>
                 <input
-                  required
+                  required={!file}
                   type="file"
                   accept=".pdf,.docx,.txt"
                   className="input"
@@ -296,6 +344,21 @@ export default function ProjectDocumentsPage() {
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Link>
+                        <label
+                          className="cursor-pointer rounded-lg border border-borderSubtle px-2 py-1 text-[10px] font-medium text-textSecondary hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title="Upload new version"
+                        >
+                          +Ver
+                          <input
+                            type="file"
+                            accept=".pdf,.docx,.txt"
+                            className="hidden"
+                            onChange={(e) => {
+                              void handleUploadVersion(doc.id, e.target.files?.[0]);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => openPreview(doc)}

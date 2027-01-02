@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   RequirementStatus,
+  type BulkReviewRequirementsInput,
   type CreateCommentInput,
   type CreateRequirementInput,
   type PaginatedResponse,
@@ -18,6 +19,7 @@ import {
 } from '@analystiq/shared';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { buildCsv } from '../../common/utils/csv.util';
 import { nextProjectCode } from '../../common/utils/project-code.util';
 
 const ALLOWED_TRANSITIONS: Record<RequirementStatus, RequirementStatus[]> = {
@@ -354,6 +356,153 @@ export class RequirementsService {
   async getHistory(projectId: string, reqId: string) {
     const detail = await this.getById(projectId, reqId);
     return { data: detail.revisions };
+  }
+
+  /**
+   * Bulk status transition inside a single transaction with full audit revision trail.
+   */
+  async bulkReview(
+    user: AuthenticatedUser,
+    projectId: string,
+    input: BulkReviewRequirementsInput,
+  ) {
+    const existing = await this.prisma.requirement.findMany({
+      where: { projectId, id: { in: input.requirementIds } },
+      select: { id: true, code: true, status: true },
+    });
+    if (existing.length === 0) {
+      throw new NotFoundException('No matching requirements found in this project.');
+    }
+
+    const eligible = existing.filter((r) => ALLOWED_TRANSITIONS[r.status].includes(input.status));
+    if (eligible.length === 0) {
+      throw new BadRequestException({
+        error: 'NO_ELIGIBLE_REQUIREMENTS',
+        message: `None of the selected requirements can transition to ${input.status}.`,
+      });
+    }
+
+    const changeType =
+      input.status === RequirementStatus.APPROVED
+        ? 'APPROVED'
+        : input.status === RequirementStatus.REJECTED
+          ? 'REJECTED'
+          : 'STATUS_CHANGED';
+
+    await this.prisma.$transaction([
+      this.prisma.requirement.updateMany({
+        where: { projectId, id: { in: eligible.map((r) => r.id) } },
+        data: {
+          status: input.status,
+          reviewedById: user.id,
+          reviewedAt: new Date(),
+          version: { increment: 1 },
+        },
+      }),
+      ...eligible.map((r) =>
+        this.prisma.requirementRevision.create({
+          data: {
+            requirementId: r.id,
+            changedById: user.id,
+            changeType,
+            previousData: { status: r.status },
+            newData: { status: input.status },
+            note: input.note ?? 'Bulk review action',
+          },
+        }),
+      ),
+      this.prisma.activityLog.create({
+        data: {
+          projectId,
+          actorId: user.id,
+          action: `REQUIREMENTS_BULK_${input.status}`,
+          entityType: 'PROJECT',
+          entityId: projectId,
+          metadata: { count: eligible.length, codes: eligible.map((r) => r.code) },
+        },
+      }),
+    ]);
+
+    return {
+      updatedCount: eligible.length,
+      skippedCount: existing.length - eligible.length,
+      status: input.status,
+    };
+  }
+
+  /**
+   * Safe delete invariant: only DRAFT or REJECTED requirements may be deleted directly.
+   * Approved requirements must be moved back to review/draft first to protect baselines.
+   */
+  async remove(user: AuthenticatedUser, projectId: string, reqId: string) {
+    const existing = await this.prisma.requirement.findFirst({
+      where: { id: reqId, projectId },
+      select: { id: true, code: true, status: true },
+    });
+    if (!existing) {
+      throw new NotFoundException({ error: 'REQUIREMENT_NOT_FOUND', message: 'Requirement not found.' });
+    }
+    if (existing.status === RequirementStatus.APPROVED) {
+      throw new BadRequestException({
+        error: 'CANNOT_DELETE_APPROVED',
+        message: 'Approved requirements cannot be deleted directly. Move it back to review first.',
+      });
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.requirement.delete({ where: { id: reqId } }),
+      this.prisma.activityLog.create({
+        data: {
+          projectId,
+          actorId: user.id,
+          action: 'REQUIREMENT_DELETED',
+          entityType: 'REQUIREMENT',
+          entityId: reqId,
+          metadata: { code: existing.code, previousStatus: existing.status },
+        },
+      }),
+    ]);
+
+    return { message: `Deleted ${existing.code}.` };
+  }
+
+  /**
+   * Excel-ready UTF-8 BOM CSV export with formula-injection neutralization.
+   */
+  async exportCsv(projectId: string): Promise<{ filename: string; buffer: Buffer }> {
+    const rows = await this.prisma.requirement.findMany({
+      where: { projectId },
+      orderBy: { code: 'asc' },
+      include: {
+        actor: { select: { name: true } },
+        process: { select: { name: true } },
+        sources: { include: { document: { select: { title: true } } }, take: 1 },
+      },
+    });
+
+    const buffer = buildCsv(
+      ['ID', 'Title', 'Description', 'Type', 'Priority', 'Status', 'Grounding', 'Origin', 'Actor', 'Process', 'Source Document', 'Source Ref'],
+      rows.map((r) => {
+        const src = r.sources[0];
+        const ref = src?.sourceRef as unknown as SourceReference | undefined;
+        return [
+          r.code,
+          r.title,
+          r.description,
+          r.requirementType,
+          r.priority,
+          r.status,
+          r.groundingType,
+          r.origin,
+          r.actor?.name ?? '',
+          r.process?.name ?? '',
+          src?.document.title ?? '',
+          ref?.label ?? '',
+        ];
+      }),
+    );
+
+    return { filename: 'analystiq-requirements.csv', buffer };
   }
 
   /**

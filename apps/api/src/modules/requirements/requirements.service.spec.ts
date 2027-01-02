@@ -116,4 +116,47 @@ describe('RequirementsService', () => {
     expect(high).toBeGreaterThan(0.6);
     expect(low).toBeLessThan(0.2);
   });
+
+  it('blocks deleting an APPROVED requirement directly', async () => {
+    const prisma = {
+      requirement: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'r1',
+          code: 'BR-001',
+          status: RequirementStatus.APPROVED,
+        }),
+        delete: jest.fn(),
+      },
+    } as unknown as PrismaService;
+    const service = new RequirementsService(prisma);
+
+    await expect(service.remove(actor, 'p1', 'r1')).rejects.toThrow(BadRequestException);
+    expect(prisma.requirement.delete).not.toHaveBeenCalled();
+  });
+
+  it('bulk reviews eligible requirements inside a single transaction', async () => {
+    const tx = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      requirement: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'r1', code: 'BR-001', status: RequirementStatus.DRAFT },
+          { id: 'r2', code: 'BR-002', status: RequirementStatus.APPROVED },
+        ]),
+        updateMany: jest.fn(),
+      },
+      requirementRevision: { create: jest.fn() },
+      activityLog: { create: jest.fn() },
+      $transaction: tx,
+    } as unknown as PrismaService;
+    const service = new RequirementsService(prisma);
+
+    const res = await service.bulkReview(actor, 'p1', {
+      requirementIds: ['r1', 'r2'],
+      status: RequirementStatus.APPROVED,
+    });
+
+    expect(tx).toHaveBeenCalledTimes(1);
+    expect(res.updatedCount).toBe(1);
+    expect(res.skippedCount).toBe(1);
+  });
 });

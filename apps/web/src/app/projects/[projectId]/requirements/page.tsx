@@ -6,10 +6,12 @@ import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
   Check,
+  Download,
   MessageSquare,
   Plus,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -23,11 +25,17 @@ import {
 } from '@analystiq/shared';
 import { AppShell } from '@/components/app-shell';
 import { GroundingBadge, StatusBadge } from '@/components/badges';
+import { useToast } from '@/components/toast-provider';
 import { apiFetch, ApiClientError } from '@/lib/api';
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:4000/api/v1';
 
 export default function ProjectRequirementsPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { notify } = useToast();
   const [items, setItems] = useState<RequirementView[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -180,13 +188,49 @@ export default function ProjectRequirementsPage() {
         `/projects/${projectId}/requirements/scan-duplicates`,
         { method: 'POST' },
       );
-      setNotice(
-        `Scanned ${res.scannedCount} requirements — ${res.createdCount} new potential duplicate finding(s) flagged for review.`,
-      );
+      notify(`Scanned ${res.scannedCount} req(s) — ${res.createdCount} duplicate(s) flagged.`, 'info');
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Duplicate scan failed.');
     }
   }
+
+  async function handleBulkReview(status: RequirementStatus) {
+    if (selectedIds.length === 0) return;
+    setError(null);
+    try {
+      const res = await apiFetch<{ updatedCount: number; skippedCount: number }>(
+        `/projects/${projectId}/requirements/bulk-review`,
+        { method: 'POST', body: JSON.stringify({ requirementIds: selectedIds, status }) },
+      );
+      notify(
+        `Updated ${res.updatedCount} requirement(s) to ${status}` +
+          (res.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : ''),
+      );
+      setSelectedIds([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Bulk review failed.');
+    }
+  }
+
+  async function handleDeleteSelected() {
+    if (!selected) return;
+    if (!window.confirm(`Delete ${selected.code}? This cannot be undone.`)) return;
+    setError(null);
+    try {
+      await apiFetch(`/projects/${projectId}/requirements/${selected.id}`, { method: 'DELETE' });
+      notify(`Deleted ${selected.code}.`);
+      setSelected(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Delete failed.');
+    }
+  }
+
+  const allChecked = items.length > 0 && selectedIds.length === items.length;
+  const toggleAll = () => setSelectedIds(allChecked ? [] : items.map((i) => i.id));
+  const toggleOne = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
     <AppShell
@@ -198,6 +242,13 @@ export default function ProjectRequirementsPage() {
             <ArrowLeft className="h-4 w-4" />
             Project
           </Link>
+          <a
+            href={`${API_BASE}/projects/${projectId}/requirements/export`}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" />
+            CSV
+          </a>
           <button type="button" onClick={handleScanDuplicates} className="btn-secondary">
             <Sparkles className="h-4 w-4" />
             Scan Duplicates
@@ -315,6 +366,37 @@ export default function ProjectRequirementsPage() {
           </select>
         </div>
 
+        {selectedIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs dark:border-blue-900 dark:bg-blue-950/50">
+            <span className="font-semibold text-blue-900 dark:text-blue-200">
+              {selectedIds.length} requirement(s) selected
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleBulkReview(RequirementStatus.UNDER_REVIEW)}
+                className="btn-secondary py-1 text-xs"
+              >
+                Mark In Review
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkReview(RequirementStatus.APPROVED)}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+              >
+                <Check className="h-3.5 w-3.5" /> Approve Selected
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkReview(RequirementStatus.REJECTED)}
+                className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1 text-xs font-medium text-white hover:bg-rose-700"
+              >
+                <X className="h-3.5 w-3.5" /> Reject Selected
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-5 lg:grid-cols-12">
           <div className={`card overflow-x-auto ${selected ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
             {loading ? (
@@ -327,6 +409,9 @@ export default function ProjectRequirementsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-borderSubtle bg-slate-50 text-textSecondary dark:bg-slate-900/50">
                   <tr>
+                    <th className="w-9 px-3 py-3">
+                      <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Select all requirements" />
+                    </th>
                     <th className="px-4 py-3 font-medium">ID</th>
                     <th className="px-4 py-3 font-medium">Requirement</th>
                     <th className="px-4 py-3 font-medium">Grounding</th>
@@ -343,6 +428,14 @@ export default function ProjectRequirementsPage() {
                         selected?.id === req.id ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''
                       }`}
                     >
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(req.id)}
+                          onChange={() => toggleOne(req.id)}
+                          aria-label={`Select ${req.code}`}
+                        />
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-textPrimary">
                         {req.code}
                       </td>
@@ -390,9 +483,22 @@ export default function ProjectRequirementsPage() {
                     {selected.reviewedByName ? ` · Reviewed by ${selected.reviewedByName}` : ''}
                   </p>
                 </div>
-                <button type="button" onClick={() => setSelected(null)} aria-label="Close detail">
-                  <X className="h-4 w-4 text-textSecondary" />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {selected.status !== RequirementStatus.APPROVED && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteSelected}
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      title="Delete requirement"
+                      aria-label={`Delete ${selected.code}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setSelected(null)} aria-label="Close detail">
+                    <X className="h-4 w-4 text-textSecondary" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2.5">

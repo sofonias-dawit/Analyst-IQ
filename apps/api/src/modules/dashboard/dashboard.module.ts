@@ -2,6 +2,7 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   GlobalRole,
+  GroundingType,
   ProjectStatus,
   RequirementStatus,
   type DashboardSummary,
@@ -57,6 +58,8 @@ export class DashboardController {
         pendingReviews: 0,
         detectedConflicts: 0,
         generatedDocuments: 0,
+        requirementsByStatus: { DRAFT: 0, UNDER_REVIEW: 0, APPROVED: 0, REJECTED: 0 },
+        requirementsByGrounding: { EXPLICIT: 0, INFERRED: 0, SUGGESTED: 0, MISSING_UNCLEAR: 0 },
         projectProgress: [],
         recentActivity: [],
       };
@@ -70,6 +73,8 @@ export class DashboardController {
       detectedConflicts,
       generatedDocuments,
       approvedByProject,
+      statusGroups,
+      groundingGroups,
       recentLogs,
     ] = await Promise.all([
       this.prisma.document.count({ where: { projectId: { in: projectIds } } }),
@@ -92,6 +97,16 @@ export class DashboardController {
         where: { projectId: { in: projectIds }, status: RequirementStatus.APPROVED },
         _count: { _all: true },
       }),
+      this.prisma.requirement.groupBy({
+        by: ['status'],
+        where: { projectId: { in: projectIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.requirement.groupBy({
+        by: ['groundingType'],
+        where: { projectId: { in: projectIds } },
+        _count: { _all: true },
+      }),
       this.prisma.activityLog.findMany({
         where: { projectId: { in: projectIds } },
         orderBy: { createdAt: 'desc' },
@@ -102,6 +117,26 @@ export class DashboardController {
         },
       }),
     ]);
+
+    const requirementsByStatus: Record<RequirementStatus, number> = {
+      [RequirementStatus.DRAFT]: 0,
+      [RequirementStatus.UNDER_REVIEW]: 0,
+      [RequirementStatus.APPROVED]: 0,
+      [RequirementStatus.REJECTED]: 0,
+    };
+    for (const row of statusGroups) {
+      requirementsByStatus[row.status] = row._count._all;
+    }
+
+    const requirementsByGrounding: Record<GroundingType, number> = {
+      [GroundingType.EXPLICIT]: 0,
+      [GroundingType.INFERRED]: 0,
+      [GroundingType.SUGGESTED]: 0,
+      [GroundingType.MISSING_UNCLEAR]: 0,
+    };
+    for (const row of groundingGroups) {
+      requirementsByGrounding[row.groundingType] = row._count._all;
+    }
 
     const approvedMap = new Map(approvedByProject.map((row) => [row.projectId, row._count._all]));
 
@@ -116,6 +151,8 @@ export class DashboardController {
       pendingReviews,
       detectedConflicts,
       generatedDocuments,
+      requirementsByStatus,
+      requirementsByGrounding,
       projectProgress: activeProjects.slice(0, 8).map((p) => {
         const reqCount = p._count.requirements;
         const appCount = approvedMap.get(p.id) ?? 0;

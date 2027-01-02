@@ -84,6 +84,78 @@ export default function DashboardPage() {
             })}
           </section>
 
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="card p-5">
+              <h2 className="mb-4 text-sm font-semibold text-textPrimary">
+                Requirements by Review Status
+              </h2>
+              <div className="space-y-3 text-xs">
+                {(
+                  [
+                    ['APPROVED', 'Approved', 'bg-emerald-500'],
+                    ['UNDER_REVIEW', 'Under Review', 'bg-blue-500'],
+                    ['DRAFT', 'Draft (Unreviewed)', 'bg-slate-400'],
+                    ['REJECTED', 'Rejected', 'bg-rose-500'],
+                  ] as const
+                ).map(([key, label, color]) => {
+                  const count = data.requirementsByStatus[key] ?? 0;
+                  const pct =
+                    data.extractedRequirements > 0
+                      ? Math.round((count / data.extractedRequirements) * 100)
+                      : 0;
+                  return (
+                    <div key={key}>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="font-medium text-textPrimary">{label}</span>
+                        <span className="font-mono text-textSecondary">
+                          {count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="card p-5">
+              <h2 className="mb-4 text-sm font-semibold text-textPrimary">
+                Evidence Grounding Breakdown
+              </h2>
+              <div className="space-y-3 text-xs">
+                {(
+                  [
+                    ['EXPLICIT', 'Explicit (Source Verified)', 'bg-teal-500'],
+                    ['INFERRED', 'Inferred from Context', 'bg-indigo-500'],
+                    ['SUGGESTED', 'Suggested Improvement', 'bg-amber-500'],
+                    ['MISSING_UNCLEAR', 'Missing / Unclear', 'bg-orange-500'],
+                  ] as const
+                ).map(([key, label, color]) => {
+                  const count = data.requirementsByGrounding[key] ?? 0;
+                  const pct =
+                    data.extractedRequirements > 0
+                      ? Math.round((count / data.extractedRequirements) * 100)
+                      : 0;
+                  return (
+                    <div key={key}>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="font-medium text-textPrimary">{label}</span>
+                        <span className="font-mono text-textSecondary">
+                          {count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-3">
             <section className="card p-5 lg:col-span-2">
               <div className="mb-4 flex items-center justify-between">

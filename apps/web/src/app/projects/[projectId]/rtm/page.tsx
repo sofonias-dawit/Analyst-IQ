@@ -3,11 +3,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, CheckCircle2, SearchCheck } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Download, SearchCheck } from 'lucide-react';
 import type { AnalysisFindingView, RtmSummary } from '@analystiq/shared';
 import { AppShell } from '@/components/app-shell';
 import { GroundingBadge } from '@/components/badges';
 import { apiFetch, ApiClientError } from '@/lib/api';
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? 'http://localhost:4000/api/v1';
 
 export default function ProjectRtmPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -72,6 +75,13 @@ export default function ProjectRtmPage() {
       subtitle="Verify coverage from source documents through approved requirements, SRS, user stories, and test cases."
       actions={
         <div className="flex items-center gap-2">
+          <a
+            href={`${API_BASE}/projects/${projectId}/rtm/export`}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </a>
           <Link href={`/projects/${projectId}/artifacts`} className="btn-secondary">
             <ArrowLeft className="h-4 w-4" />
             Documents

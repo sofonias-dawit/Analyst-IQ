@@ -26,6 +26,7 @@ import {
 } from '../../common/decorators/auth.decorators';
 import { ProjectAccessGuard } from '../../common/guards/project-access.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { buildCsv } from '../../common/utils/csv.util';
 import { ArtifactsService } from './artifacts.service';
 
 @ApiTags('artifacts')
@@ -37,6 +38,30 @@ export class ArtifactsController {
   @Get('rtm')
   getRtm(@Param('projectId') projectId: string) {
     return this.artifactsService.getRtm(projectId);
+  }
+
+  @Get('rtm/export')
+  async exportRtmCsv(@Param('projectId') projectId: string, @Res() res: Response) {
+    const rtm = await this.artifactsService.getRtm(projectId);
+    const buffer = buildCsv(
+      ['Req ID', 'Title', 'Status', 'Grounding', 'Source Document', 'Source Ref', 'SRS Codes', 'User Stories', 'Test Cases', 'Fully Covered'],
+      rtm.rows.map((row) => [
+        row.code,
+        row.title,
+        row.status,
+        row.groundingType,
+        row.sourceDocument,
+        row.sourceRefLabel,
+        row.srsCodes.join('; '),
+        row.userStoryCodes.join('; '),
+        row.testCaseCodes.join('; '),
+        row.fullyCovered ? 'Yes' : 'Gap',
+      ]),
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'attachment; filename="analystiq-rtm.csv"');
+    res.send(buffer);
   }
 
   @Get('artifacts')

@@ -1,22 +1,27 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Module,
   Param,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
+  bulkReviewRequirementsSchema,
   createCommentSchema,
   createRequirementSchema,
   ProjectRole,
   requirementListQuerySchema,
   reviewRequirementSchema,
   updateRequirementSchema,
+  type BulkReviewRequirementsInput,
   type CreateCommentInput,
   type CreateRequirementInput,
   type RequirementListQuery,
@@ -56,6 +61,25 @@ export class RequirementsController {
     return this.requirementsService.create(user, projectId, body);
   }
 
+  @Get('export')
+  async exportCsv(@Param('projectId') projectId: string, @Res() res: Response) {
+    const file = await this.requirementsService.exportCsv(projectId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
+  }
+
+  @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST, ProjectRole.REVIEWER)
+  @Post('bulk-review')
+  bulkReview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('projectId') projectId: string,
+    @Body(new ZodValidationPipe(bulkReviewRequirementsSchema)) body: BulkReviewRequirementsInput,
+  ) {
+    return this.requirementsService.bulkReview(user, projectId, body);
+  }
+
   @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
   @Post('scan-duplicates')
   scanDuplicates(
@@ -63,6 +87,16 @@ export class RequirementsController {
     @Param('projectId') projectId: string,
   ) {
     return this.requirementsService.scanDuplicates(user, projectId);
+  }
+
+  @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
+  @Delete(':reqId')
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('projectId') projectId: string,
+    @Param('reqId') reqId: string,
+  ) {
+    return this.requirementsService.remove(user, projectId, reqId);
   }
 
   @Get(':reqId')

@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Module, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Module, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   AiProviderType,
   GlobalRole,
   updateAiSettingsSchema,
   type AiSettingsView,
+  type AiTestConnectionResult,
   type UpdateAiSettingsInput,
 } from '@analystiq/shared';
 import {
@@ -105,6 +106,81 @@ export class SettingsController {
     } catch {
       return { ok: false, models: [], message: 'Ollama server is unreachable.' };
     }
+  }
+
+  @Roles(GlobalRole.ADMIN)
+  @Post('ai/test')
+  async testAiConnection(): Promise<AiTestConnectionResult> {
+    const config = await this.loadSettings();
+    const env = getEnv();
+    const start = Date.now();
+
+    if (config.provider === AiProviderType.MOCK) {
+      return {
+        ok: true,
+        provider: config.provider,
+        latencyMs: Date.now() - start,
+        message: 'Deterministic mock AI provider ready (offline mode).',
+        models: ['mock-deterministic-v1'],
+      };
+    }
+
+    if (config.provider === AiProviderType.OLLAMA) {
+      const base = config.ollamaBaseUrl.replace(/\/$/, '');
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(`${base}/api/tags`, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) {
+          return {
+            ok: false,
+            provider: config.provider,
+            latencyMs: Date.now() - start,
+            message: `Ollama responded HTTP ${res.status}.`,
+          };
+        }
+        const body = (await res.json()) as { models?: Array<{ name: string }> };
+        const models = (body.models ?? []).map((m) => m.name);
+        return {
+          ok: true,
+          provider: config.provider,
+          latencyMs: Date.now() - start,
+          models,
+          message: `Connected to Ollama (${models.length} local model(s) installed).`,
+        };
+      } catch {
+        return {
+          ok: false,
+          provider: config.provider,
+          latencyMs: Date.now() - start,
+          message: `Cannot reach Ollama at ${base}. Make sure Ollama is running.`,
+        };
+      }
+    }
+
+    if (!config.allowExternalEgress) {
+      return {
+        ok: false,
+        provider: config.provider,
+        latencyMs: Date.now() - start,
+        message: 'External AI egress is disabled. Check the opt-in box to enable cloud providers.',
+      };
+    }
+
+    const hasKey =
+      config.provider === AiProviderType.OPENAI_COMPATIBLE
+        ? Boolean(env.GROQ_API_KEY)
+        : Boolean(env.GEMINI_API_KEY);
+
+    return {
+      ok: hasKey,
+      provider: config.provider,
+      latencyMs: Date.now() - start,
+      message: hasKey
+        ? `${config.provider} API key is configured and external egress is enabled.`
+        : `Missing API key in .env for ${config.provider}.`,
+    };
   }
 
   private async loadSettings(): Promise<StoredAiSettings> {
