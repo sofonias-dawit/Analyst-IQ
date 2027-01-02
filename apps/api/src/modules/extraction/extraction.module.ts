@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -26,12 +27,25 @@ import {
 import { ProjectAccessGuard } from '../../common/guards/project-access.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { GapAnalyzerService } from './gap-analyzer.service';
 
 @ApiTags('extraction')
 @UseGuards(ProjectAccessGuard)
 @Controller('projects/:projectId')
 export class ExtractionController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gapAnalyzer: GapAnalyzerService,
+  ) {}
+
+  @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
+  @Post('findings/analyze')
+  analyzeGaps(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('projectId') projectId: string,
+  ) {
+    return this.gapAnalyzer.runScan(user, projectId);
+  }
 
   @Get('actors')
   async actors(@Param('projectId') projectId: string) {
@@ -133,5 +147,6 @@ export class ExtractionController {
 
 @Module({
   controllers: [ExtractionController],
+  providers: [GapAnalyzerService],
 })
 export class ExtractionModule {}

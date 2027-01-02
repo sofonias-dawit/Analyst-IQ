@@ -30,32 +30,37 @@ import { ArtifactsService } from './artifacts.service';
 
 @ApiTags('artifacts')
 @UseGuards(ProjectAccessGuard)
-@Controller('projects/:projectId/artifacts')
+@Controller('projects/:projectId')
 export class ArtifactsController {
   constructor(private readonly artifactsService: ArtifactsService) {}
 
-  @Get()
+  @Get('rtm')
+  getRtm(@Param('projectId') projectId: string) {
+    return this.artifactsService.getRtm(projectId);
+  }
+
+  @Get('artifacts')
   list(@Param('projectId') projectId: string) {
     return this.artifactsService.list(projectId);
   }
 
   @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
-  @Post('generate')
+  @Post('artifacts/generate')
   generate(
     @CurrentUser() user: AuthenticatedUser,
     @Param('projectId') projectId: string,
     @Body(new ZodValidationPipe(generateArtifactSchema)) body: GenerateArtifactInput,
   ) {
-    return this.artifactsService.generateBrs(user, projectId, body);
+    return this.artifactsService.generate(user, projectId, body);
   }
 
-  @Get(':artifactId')
+  @Get('artifacts/:artifactId')
   getOne(@Param('projectId') projectId: string, @Param('artifactId') artifactId: string) {
     return this.artifactsService.getById(projectId, artifactId);
   }
 
   @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
-  @Patch(':artifactId')
+  @Patch('artifacts/:artifactId')
   update(
     @CurrentUser() user: AuthenticatedUser,
     @Param('projectId') projectId: string,
@@ -65,7 +70,7 @@ export class ArtifactsController {
     return this.artifactsService.update(user, projectId, artifactId, body);
   }
 
-  @Get(':artifactId/export')
+  @Get('artifacts/:artifactId/export')
   async exportFile(
     @Param('projectId') projectId: string,
     @Param('artifactId') artifactId: string,

@@ -91,19 +91,24 @@ export function AppShell({
 
           <div className="pt-5">
             <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Upcoming Phases
+              Inside Each Project
             </div>
-            {['Documents (P3)', 'Requirements (P4)', 'Generated BRS (P5)', 'Diagrams & AI (P6)'].map(
-              (label) => (
-                <div
-                  key={label}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs text-slate-500"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
-                  {label}
-                </div>
-              ),
-            )}
+            {[
+              'Documents & Analysis',
+              'Requirements Review',
+              'BRS / SRS / Stories / Tests',
+              'Traceability & Gap Scan',
+              'Process Diagrams',
+              'AI Business Assistant',
+            ].map((label) => (
+              <div
+                key={label}
+                className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-xs text-slate-400"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
+                {label}
+              </div>
+            ))}
           </div>
         </nav>
 

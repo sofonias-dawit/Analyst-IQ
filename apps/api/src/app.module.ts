@@ -8,8 +8,10 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PrismaModule } from './common/prisma/prisma.service';
 import { StorageModule } from './common/storage/storage.adapter';
 import { ArtifactsModule } from './modules/artifacts/artifacts.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DiagramsModule } from './modules/diagrams/diagrams.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { ExtensionsModule } from './modules/extensions/extensions.module';
 import { ExtractionModule } from './modules/extraction/extraction.module';
@@ -37,6 +39,8 @@ import { UsersModule } from './modules/users/users.module';
     ExtractionModule,
     RequirementsModule,
     ArtifactsModule,
+    DiagramsModule,
+    AssistantModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

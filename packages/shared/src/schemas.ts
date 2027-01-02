@@ -467,7 +467,7 @@ export const ArtifactTypeEnum = {
 export type ArtifactTypeValue = (typeof ArtifactTypeEnum)[keyof typeof ArtifactTypeEnum];
 
 export const generateArtifactSchema = z.object({
-  artifactType: z.enum(['BRS']).default('BRS'),
+  artifactType: z.enum(['BRS', 'SRS', 'USER_STORIES', 'TEST_CASES']).default('BRS'),
   title: z.string().trim().min(3).max(200).optional(),
   scopeSummary: z.string().trim().max(2000).optional(),
   objectives: z.array(z.string().trim().min(3).max(500)).max(20).optional(),
@@ -576,5 +576,191 @@ export interface GeneratedArtifactSummary {
 }
 
 export interface GeneratedArtifactDetail extends GeneratedArtifactSummary {
-  contentJson: BrsDocumentContent;
+  contentJson: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// SRS, User Stories, Functional Test Cases & RTM
+// ---------------------------------------------------------------------------
+
+export interface SrsSystemRequirementRow {
+  code: string;
+  parentBrCode: string;
+  title: string;
+  description: string;
+  category: 'FUNCTIONAL' | 'NON_FUNCTIONAL' | 'DATA' | 'INTEGRATION' | 'VALIDATION';
+  priority: string;
+  acceptanceCriteria: string;
+}
+
+export interface SrsDocumentContent {
+  projectName: string;
+  targetErp: string;
+  generatedAt: string;
+  versionNumber: number;
+  sections: Array<{ number: number; key: string; title: string; body: string }>;
+  systemRequirements: SrsSystemRequirementRow[];
+  rolesAndPermissions: Array<{ role: string; responsibilities: string }>;
+  businessRules: Array<{ code: string; statement: string; approvalThreshold: string | null }>;
+}
+
+export interface UserStoryRow {
+  code: string;
+  title: string;
+  asA: string;
+  iWant: string;
+  soThat: string;
+  relatedRequirementCode: string;
+  priority: string;
+  acceptanceCriteria: string[];
+}
+
+export interface UserStoriesDocumentContent {
+  projectName: string;
+  targetErp: string;
+  generatedAt: string;
+  versionNumber: number;
+  stories: UserStoryRow[];
+}
+
+export interface TestCaseRow {
+  code: string;
+  scenario: string;
+  scenarioType: 'POSITIVE' | 'NEGATIVE' | 'BOUNDARY';
+  relatedRequirementCode: string;
+  preconditions: string;
+  steps: string[];
+  testData: string;
+  expectedResult: string;
+  actualResult: string;
+  status: 'NOT_RUN' | 'PASSED' | 'FAILED' | 'BLOCKED';
+}
+
+export interface TestCasesDocumentContent {
+  projectName: string;
+  targetErp: string;
+  generatedAt: string;
+  versionNumber: number;
+  testCases: TestCaseRow[];
+}
+
+export interface RtmRow {
+  requirementId: string;
+  code: string;
+  title: string;
+  status: RequirementStatus;
+  groundingType: GroundingType;
+  sourceDocument: string;
+  sourceRefLabel: string;
+  srsCodes: string[];
+  userStoryCodes: string[];
+  testCaseCodes: string[];
+  fullyCovered: boolean;
+}
+
+export interface RtmSummary {
+  totalApprovedRequirements: number;
+  coveredBySrs: number;
+  coveredByStories: number;
+  coveredByTests: number;
+  srsCoveragePercent: number;
+  storyCoveragePercent: number;
+  testCoveragePercent: number;
+  rows: RtmRow[];
+}
+
+// ---------------------------------------------------------------------------
+// Process Diagrams & Project-Aware AI Assistant
+// ---------------------------------------------------------------------------
+
+export const diagramNodeSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(['start', 'end', 'activity', 'decision', 'approval', 'exception']).default('activity'),
+  position: z.object({ x: z.number(), y: z.number() }),
+  data: z.object({
+    label: z.string().min(1).max(200),
+    actor: z.string().max(120).optional(),
+    condition: z.string().max(240).optional(),
+    sourceRef: z.string().max(120).optional(),
+  }),
+});
+export type DiagramNode = z.infer<typeof diagramNodeSchema>;
+
+export const diagramEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  label: z.string().max(120).optional(),
+});
+export type DiagramEdge = z.infer<typeof diagramEdgeSchema>;
+
+export const generateDiagramSchema = z.object({
+  title: z.string().trim().min(2).max(200).optional(),
+  processId: z.string().uuid().optional(),
+});
+export type GenerateDiagramInput = z.infer<typeof generateDiagramSchema>;
+
+export const updateDiagramSchema = z.object({
+  version: z.number().int().min(1),
+  title: z.string().trim().min(2).max(200).optional(),
+  nodes: z.array(diagramNodeSchema).optional(),
+  edges: z.array(diagramEdgeSchema).optional(),
+});
+export type UpdateDiagramInput = z.infer<typeof updateDiagramSchema>;
+
+export interface ProcessDiagramSummary {
+  id: string;
+  projectId: string;
+  processId: string | null;
+  title: string;
+  version: number;
+  nodeCount: number;
+  edgeCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProcessDiagramDetail extends ProcessDiagramSummary {
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+export const askAssistantSchema = z.object({
+  threadId: z.string().uuid().optional(),
+  question: z.string().trim().min(3, 'Question must be at least 3 characters.').max(2000),
+});
+export type AskAssistantInput = z.infer<typeof askAssistantSchema>;
+
+export interface AssistantCitation {
+  type: 'DOCUMENT_CHUNK' | 'REQUIREMENT' | 'BUSINESS_RULE' | 'ACTOR' | 'FINDING';
+  code?: string;
+  title: string;
+  sourceLabel: string;
+  excerpt: string;
+  documentId?: string;
+  chunkId?: string;
+}
+
+export interface AssistantMessageView {
+  id: string;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  citations: AssistantCitation[];
+  insufficientData: boolean;
+  modelName: string | null;
+  createdAt: string;
+}
+
+export interface AssistantThreadSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
+export interface AssistantAnswerResponse {
+  threadId: string;
+  userMessage: AssistantMessageView;
+  assistantMessage: AssistantMessageView;
 }

@@ -206,6 +206,8 @@ model User {
   reviewedFindings    AnalysisFinding[]
   generatedArtifacts  GeneratedArtifact[]  @relation("ArtifactGenerator")
   finalizedArtifacts  GeneratedArtifact[]  @relation("ArtifactFinalizer")
+  diagrams            ProcessDiagram[]
+  assistantThreads    AssistantThread[]
   activityLogs        ActivityLog[]
   updatedSettings     SystemSetting[]
 
@@ -272,6 +274,8 @@ model Project {
   requirements      Requirement[]
   findings          AnalysisFinding[]
   generatedArtifacts GeneratedArtifact[]
+  diagrams          ProcessDiagram[]
+  assistantThreads  AssistantThread[]
   activityLogs      ActivityLog[]
 
   @@index([status, updatedAt(sort: Desc)])
@@ -651,4 +655,60 @@ model SystemSetting {
   updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("system_settings")
+}
+
+// ---------------------------------------------------------------------------
+// Process Diagrams & Project-Aware AI Assistant
+// ---------------------------------------------------------------------------
+
+model ProcessDiagram {
+  id           String   @id @default(uuid())
+  projectId    String   @map("project_id")
+  processId    String?  @map("process_id")
+  title        String
+  nodesJson    Json     @map("nodes_json")
+  edgesJson    Json     @map("edges_json")
+  viewportJson Json?    @map("viewport_json")
+  version      Int      @default(1)
+  createdById  String   @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, updatedAt(sort: Desc)])
+  @@map("process_diagrams")
+}
+
+model AssistantThread {
+  id        String   @id @default(uuid())
+  projectId String   @map("project_id")
+  userId    String   @map("user_id")
+  title     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AssistantMessage[]
+
+  @@index([projectId, userId, updatedAt(sort: Desc)])
+  @@map("assistant_threads")
+}
+
+model AssistantMessage {
+  id               String   @id @default(uuid())
+  threadId         String   @map("thread_id")
+  role             String
+  content          String
+  citations        Json     @default("[]")
+  insufficientData Boolean  @default(false) @map("insufficient_data")
+  modelName        String?  @map("model_name")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  thread AssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("assistant_messages")
 }

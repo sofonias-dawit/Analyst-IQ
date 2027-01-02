@@ -115,8 +115,17 @@ export default function ProjectDetailPage() {
           <Link href={`/projects/${projectId}/requirements`} className="btn-secondary">
             Requirements
           </Link>
-          <Link href={`/projects/${projectId}/artifacts`} className="btn-primary">
-            BRS & Exports
+          <Link href={`/projects/${projectId}/artifacts`} className="btn-secondary">
+            Docs & Exports
+          </Link>
+          <Link href={`/projects/${projectId}/rtm`} className="btn-secondary">
+            RTM & Gaps
+          </Link>
+          <Link href={`/projects/${projectId}/diagrams`} className="btn-secondary">
+            Diagrams
+          </Link>
+          <Link href={`/projects/${projectId}/assistant`} className="btn-primary">
+            AI Assistant
           </Link>
           {isOwner && project && (
             <button type="button" onClick={toggleArchive} className="btn-secondary">
