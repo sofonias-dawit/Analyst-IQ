@@ -19,7 +19,7 @@ import {
   sanitizeDownloadFilename,
   validateUploadedFile,
 } from '@analystiq/document-engine';
-import { sha256Hex } from '../../common/crypto/password.util';
+import { sha256Buffer } from '../../common/crypto/password.util';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../../common/storage/storage.adapter';
@@ -109,7 +109,7 @@ export class DocumentsService {
             fileFormat: validated.fileFormat,
             mimeType: validated.mimeType,
             sizeBytes: file.buffer.length,
-            sha256: sha256Hex(file.buffer.toString('latin1')),
+            sha256: sha256Buffer(file.buffer),
             storageKey,
             uploadedById: user.id,
           },
@@ -186,7 +186,7 @@ export class DocumentsService {
         fileFormat: validated.fileFormat,
         mimeType: validated.mimeType,
         sizeBytes: file.buffer.length,
-        sha256: sha256Hex(file.buffer.toString('latin1')),
+        sha256: sha256Buffer(file.buffer),
         storageKey,
         uploadedById: user.id,
       },

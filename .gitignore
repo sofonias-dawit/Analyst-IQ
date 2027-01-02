@@ -9,6 +9,7 @@ build/
 .next/
 out/
 *.tsbuildinfo
+next-env.d.ts
 docs/
 Project_Master_Prompt.md
 

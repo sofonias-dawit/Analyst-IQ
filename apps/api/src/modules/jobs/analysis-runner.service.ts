@@ -10,6 +10,7 @@ import { chunkSegments, parseDocumentBuffer } from '@analystiq/document-engine';
 import { getEnv } from '../../config/env';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../../common/storage/storage.adapter';
+import { nextProjectCode } from '../../common/utils/project-code.util';
 
 @Injectable()
 export class AnalysisRunnerService {
@@ -337,14 +338,8 @@ export class AnalysisRunnerService {
     }
   }
 
-  private async nextProjectCode(projectId: string, prefix: string): Promise<string> {
-    const counter = await this.prisma.projectCounter.upsert({
-      where: { projectId_entityType: { projectId, entityType: prefix } },
-      update: { nextNumber: { increment: 1 } },
-      create: { projectId, entityType: prefix, nextNumber: 2 },
-    });
-    const seq = counter.nextNumber === 2 ? 1 : counter.nextNumber - 1;
-    return `${prefix}-${String(seq).padStart(3, '0')}`;
+  private nextProjectCode(projectId: string, prefix: string): Promise<string> {
+    return nextProjectCode(this.prisma, projectId, prefix);
   }
 
   private async resolveAiConfig() {

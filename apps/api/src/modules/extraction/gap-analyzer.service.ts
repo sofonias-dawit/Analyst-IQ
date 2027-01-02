@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { RequirementStatus } from '@analystiq/shared';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { nextProjectCode } from '../../common/utils/project-code.util';
 import { jaccardSimilarity } from '../requirements/requirements.service';
 
 export interface CandidateFinding {
@@ -142,13 +143,7 @@ export class GapAnalyzerService {
       const key = `${c.findingType}:${[...c.relatedRequirementIds].sort().join('|')}`;
       if (seen.has(key)) continue;
 
-      const counter = await this.prisma.projectCounter.upsert({
-        where: { projectId_entityType: { projectId, entityType: 'FND' } },
-        update: { nextNumber: { increment: 1 } },
-        create: { projectId, entityType: 'FND', nextNumber: 2 },
-      });
-      const seq = counter.nextNumber === 2 ? 1 : counter.nextNumber - 1;
-      const code = `FND-${String(seq).padStart(3, '0')}`;
+      const code = await nextProjectCode(this.prisma, projectId, 'FND');
 
       const row = await this.prisma.analysisFinding.create({
         data: {

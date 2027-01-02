@@ -18,6 +18,7 @@ import {
 } from '@analystiq/shared';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { nextProjectCode } from '../../common/utils/project-code.util';
 
 const ALLOWED_TRANSITIONS: Record<RequirementStatus, RequirementStatus[]> = {
   DRAFT: [RequirementStatus.UNDER_REVIEW, RequirementStatus.APPROVED, RequirementStatus.REJECTED],
@@ -423,14 +424,8 @@ export class RequirementsService {
     return { scannedCount: requirements.length, createdCount: created.length, findings: created };
   }
 
-  private async nextProjectCode(projectId: string, prefix: string): Promise<string> {
-    const counter = await this.prisma.projectCounter.upsert({
-      where: { projectId_entityType: { projectId, entityType: prefix } },
-      update: { nextNumber: { increment: 1 } },
-      create: { projectId, entityType: prefix, nextNumber: 2 },
-    });
-    const seq = counter.nextNumber === 2 ? 1 : counter.nextNumber - 1;
-    return `${prefix}-${String(seq).padStart(3, '0')}`;
+  private nextProjectCode(projectId: string, prefix: string): Promise<string> {
+    return nextProjectCode(this.prisma, projectId, prefix);
   }
 
   private mapView(r: {

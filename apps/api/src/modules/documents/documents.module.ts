@@ -33,6 +33,9 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { JobsModule } from '../jobs/jobs.module';
 import { DocumentsService, type UploadedFileLike } from './documents.service';
 
+const MAX_MULTER_BYTES =
+  Math.min(Math.max(Number(process.env.MAX_UPLOAD_MB ?? 25) || 25, 1), 200) * 1024 * 1024;
+
 @ApiTags('documents')
 @UseGuards(ProjectAccessGuard)
 @Controller('projects/:projectId/documents')
@@ -46,7 +49,7 @@ export class DocumentsController {
 
   @ApiConsumes('multipart/form-data')
   @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_MULTER_BYTES, files: 1 } }))
   @Post()
   upload(
     @CurrentUser() user: AuthenticatedUser,
@@ -66,7 +69,7 @@ export class DocumentsController {
 
   @ApiConsumes('multipart/form-data')
   @ProjectRoles(ProjectRole.OWNER, ProjectRole.ANALYST)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_MULTER_BYTES, files: 1 } }))
   @Post(':docId/versions')
   uploadVersion(
     @CurrentUser() user: AuthenticatedUser,
