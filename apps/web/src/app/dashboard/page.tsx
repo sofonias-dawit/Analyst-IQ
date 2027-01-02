@@ -109,7 +109,7 @@ export default function DashboardPage() {
                     <Link
                       key={proj.id}
                       href={`/projects/${proj.id}`}
-                      className="block rounded-lg border border-borderSubtle p-4 transition hover:border-accent/50"
+                      className="block rounded-lg border border-borderSubtle p-4 transition hover:border-blue-500/50"
                     >
                       <div className="flex items-center justify-between">
                         <div className="font-medium text-textPrimary">{proj.name}</div>

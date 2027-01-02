@@ -1,0 +1,16 @@
+PROCUREMENT PROCEDURE MANUAL (SYNTHETIC DEMONSTRATION DOCUMENT)
+Document ID: SOP-PROC-001
+Version: 1.0
+
+1. Purpose
+This manual defines the standard procedure for submitting, reviewing, and approving purchase requisitions prior to procurement processing.
+
+2. Purchase Requisition Submission and Approval
+The requesting department shall submit a purchase requisition detailing required items, quantities, estimated cost, and business justification.
+
+The department manager shall review the request to verify budget alignment and operational necessity.
+
+Purchase requisitions exceeding 50,000 ETB require Finance Director approval before procurement processing begins.
+
+3. Procurement Processing
+Once all required approvals are recorded, the Procurement Team may proceed with vendor quotation requests and purchase order preparation.

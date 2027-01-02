@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  --font-inter: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Consolas, monospace;
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
   --bg-sidebar: #0f172a;
@@ -44,5 +46,5 @@ body {
 }
 
 .input {
-  @apply w-full rounded-lg border border-borderSubtle bg-surface px-3 py-2 text-sm text-textPrimary placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+  @apply w-full rounded-lg border border-borderSubtle bg-surface px-3 py-2 text-sm text-textPrimary placeholder:text-slate-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-blue-500/20;
 }

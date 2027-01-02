@@ -193,7 +193,7 @@ export default function ProjectsPage() {
               <Link
                 key={p.id}
                 href={`/projects/${p.id}`}
-                className="card flex flex-col justify-between p-5 transition hover:border-accent/60"
+                className="card flex flex-col justify-between p-5 transition hover:border-blue-500/60"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
