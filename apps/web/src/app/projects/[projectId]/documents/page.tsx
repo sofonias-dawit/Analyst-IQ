@@ -289,13 +289,20 @@ export default function ProjectDocumentsPage() {
                             <RefreshCw className="h-3.5 w-3.5" />
                           )}
                         </button>
+                        <Link
+                          href={`/projects/${projectId}/documents/${doc.id}/analyze`}
+                          className="rounded-lg border border-borderSubtle p-1.5 text-textSecondary hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title="Open split-screen analysis workspace"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </Link>
                         <button
                           type="button"
                           onClick={() => openPreview(doc)}
-                          className="rounded-lg border border-borderSubtle p-1.5 text-textSecondary hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title="Preview extracted text & anchors"
+                          className="rounded-lg border border-borderSubtle px-2 py-1 text-[10px] font-medium text-textSecondary hover:bg-slate-100 dark:hover:bg-slate-800"
+                          title="Quick preview chunks"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          Chunks
                         </button>
                         <a
                           href={`${API_BASE}/projects/${projectId}/documents/${doc.id}/download`}

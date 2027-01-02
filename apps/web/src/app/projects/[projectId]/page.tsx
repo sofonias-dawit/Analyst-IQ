@@ -109,8 +109,11 @@ export default function ProjectDetailPage() {
             <ArrowLeft className="h-4 w-4" />
             Projects
           </Link>
-          <Link href={`/projects/${projectId}/documents`} className="btn-primary">
-            Documents & Analysis
+          <Link href={`/projects/${projectId}/documents`} className="btn-secondary">
+            Documents
+          </Link>
+          <Link href={`/projects/${projectId}/requirements`} className="btn-primary">
+            Requirements
           </Link>
           {isOwner && project && (
             <button type="button" onClick={toggleArchive} className="btn-secondary">

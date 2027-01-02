@@ -5,8 +5,12 @@ import {
   DocumentType,
   FileFormat,
   GlobalRole,
+  GroundingType,
+  Priority,
   ProjectRole,
   ProjectStatus,
+  RequirementStatus,
+  RequirementType,
   TargetErp,
 } from './enums';
 
@@ -274,5 +278,176 @@ export interface AnalysisJobView {
   errorMessage: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 — Requirements Management, Review Workflow & Analysis Findings
+// ---------------------------------------------------------------------------
+
+export const createRequirementSchema = z.object({
+  title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(240),
+  description: z.string().trim().min(5, 'Description must be at least 5 characters.').max(2000),
+  requirementType: z.nativeEnum(RequirementType).default(RequirementType.BUSINESS),
+  priority: z.nativeEnum(Priority).default(Priority.MEDIUM),
+  groundingType: z.nativeEnum(GroundingType).default(GroundingType.EXPLICIT),
+  actorId: z.string().uuid().nullable().optional(),
+  processId: z.string().uuid().nullable().optional(),
+});
+export type CreateRequirementInput = z.infer<typeof createRequirementSchema>;
+
+export const updateRequirementSchema = z.object({
+  version: z.number().int().min(1),
+  title: z.string().trim().min(3).max(240).optional(),
+  description: z.string().trim().min(5).max(2000).optional(),
+  requirementType: z.nativeEnum(RequirementType).optional(),
+  priority: z.nativeEnum(Priority).optional(),
+  groundingType: z.nativeEnum(GroundingType).optional(),
+  actorId: z.string().uuid().nullable().optional(),
+  processId: z.string().uuid().nullable().optional(),
+  note: z.string().trim().max(500).optional(),
+});
+export type UpdateRequirementInput = z.infer<typeof updateRequirementSchema>;
+
+export const reviewRequirementSchema = z.object({
+  status: z.nativeEnum(RequirementStatus),
+  note: z.string().trim().max(1000).optional(),
+});
+export type ReviewRequirementInput = z.infer<typeof reviewRequirementSchema>;
+
+export const createCommentSchema = z.object({
+  body: z.string().trim().min(1, 'Comment cannot be empty.').max(2000),
+});
+export type CreateCommentInput = z.infer<typeof createCommentSchema>;
+
+export const requirementListQuerySchema = paginationQuerySchema.extend({
+  status: z.nativeEnum(RequirementStatus).optional(),
+  requirementType: z.nativeEnum(RequirementType).optional(),
+  groundingType: z.nativeEnum(GroundingType).optional(),
+  priority: z.nativeEnum(Priority).optional(),
+  documentId: z.string().uuid().optional(),
+});
+export type RequirementListQuery = z.infer<typeof requirementListQuerySchema>;
+
+export const FindingStatusEnum = {
+  OPEN: 'OPEN',
+  ACCEPTED: 'ACCEPTED',
+  DISMISSED: 'DISMISSED',
+  RESOLVED: 'RESOLVED',
+} as const;
+export type FindingStatusValue = (typeof FindingStatusEnum)[keyof typeof FindingStatusEnum];
+
+export const updateFindingStatusSchema = z.object({
+  status: z.enum(['OPEN', 'ACCEPTED', 'DISMISSED', 'RESOLVED']),
+});
+export type UpdateFindingStatusInput = z.infer<typeof updateFindingStatusSchema>;
+
+export const updateBusinessRuleSchema = z.object({
+  statement: z.string().trim().min(5).max(1000).optional(),
+  conditionText: z.string().trim().max(600).nullable().optional(),
+  approvalThreshold: z.string().trim().max(200).nullable().optional(),
+  reviewStatus: z.nativeEnum(RequirementStatus).optional(),
+});
+export type UpdateBusinessRuleInput = z.infer<typeof updateBusinessRuleSchema>;
+
+export const updateBusinessActorSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  responsibilities: z.string().trim().max(1000).nullable().optional(),
+  reviewStatus: z.nativeEnum(RequirementStatus).optional(),
+});
+export type UpdateBusinessActorInput = z.infer<typeof updateBusinessActorSchema>;
+
+export interface RequirementSourceView {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  chunkId: string | null;
+  sourceRef: SourceReference;
+  quote: string | null;
+}
+
+export interface RequirementCommentView {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface RequirementRevisionView {
+  id: string;
+  changeType: string;
+  changedByName: string;
+  note: string | null;
+  previousData: Record<string, unknown> | null;
+  newData: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface RequirementView {
+  id: string;
+  projectId: string;
+  code: string;
+  title: string;
+  description: string;
+  requirementType: RequirementType;
+  priority: Priority;
+  status: RequirementStatus;
+  groundingType: GroundingType;
+  origin: 'AI_EXTRACTED' | 'MANUAL';
+  version: number;
+  confidenceScore: number | null;
+  actorName: string | null;
+  processName: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  sources: RequirementSourceView[];
+  commentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RequirementDetailView extends RequirementView {
+  actorId: string | null;
+  processId: string | null;
+  comments: RequirementCommentView[];
+  revisions: RequirementRevisionView[];
+}
+
+export interface BusinessActorView {
+  id: string;
+  code: string;
+  name: string;
+  actorType: string;
+  responsibilities: string | null;
+  groundingType: GroundingType;
+  reviewStatus: RequirementStatus;
+  sourceChunkId: string | null;
+  sourceRef: SourceReference | null;
+}
+
+export interface BusinessRuleView {
+  id: string;
+  code: string;
+  statement: string;
+  conditionText: string | null;
+  approvalThreshold: string | null;
+  groundingType: GroundingType;
+  reviewStatus: RequirementStatus;
+  sourceChunkId: string | null;
+  sourceRef: SourceReference | null;
+}
+
+export interface AnalysisFindingView {
+  id: string;
+  code: string;
+  findingType: string;
+  severity: string;
+  title: string;
+  description: string;
+  suggestedClarification: string | null;
+  status: FindingStatusValue;
+  relatedRequirementIds: string[];
+  sourceRef: SourceReference | null;
   createdAt: string;
 }
