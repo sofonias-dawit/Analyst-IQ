@@ -451,3 +451,130 @@ export interface AnalysisFindingView {
   sourceRef: SourceReference | null;
   createdAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 5 — Generated Artifacts (BRS / SRS) & Export
+// ---------------------------------------------------------------------------
+
+export const ArtifactTypeEnum = {
+  BRS: 'BRS',
+  SRS: 'SRS',
+  USER_STORIES: 'USER_STORIES',
+  TEST_CASES: 'TEST_CASES',
+  GAP_REPORT: 'GAP_REPORT',
+  RTM: 'RTM',
+} as const;
+export type ArtifactTypeValue = (typeof ArtifactTypeEnum)[keyof typeof ArtifactTypeEnum];
+
+export const generateArtifactSchema = z.object({
+  artifactType: z.enum(['BRS']).default('BRS'),
+  title: z.string().trim().min(3).max(200).optional(),
+  scopeSummary: z.string().trim().max(2000).optional(),
+  objectives: z.array(z.string().trim().min(3).max(500)).max(20).optional(),
+  assumptions: z.array(z.string().trim().min(3).max(500)).max(20).optional(),
+  constraints: z.array(z.string().trim().min(3).max(500)).max(20).optional(),
+  dependencies: z.array(z.string().trim().min(3).max(500)).max(20).optional(),
+});
+export type GenerateArtifactInput = z.infer<typeof generateArtifactSchema>;
+
+export const brsRequirementRowSchema = z.object({
+  code: z.string(),
+  title: z.string(),
+  description: z.string(),
+  priority: z.string(),
+  requirementType: z.string(),
+  groundingType: z.string(),
+  actorName: z.string().nullable(),
+  processName: z.string().nullable(),
+  sourceDocument: z.string(),
+  sourceRefLabel: z.string(),
+  quote: z.string().nullable(),
+});
+export type BrsRequirementRow = z.infer<typeof brsRequirementRowSchema>;
+
+export const brsContentSchema = z.object({
+  projectName: z.string(),
+  targetErp: z.string(),
+  generatedAt: z.string(),
+  versionNumber: z.number().int(),
+  sections: z.array(
+    z.object({
+      number: z.number().int(),
+      key: z.string(),
+      title: z.string(),
+      body: z.string(),
+    }),
+  ),
+  actors: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      actorType: z.string(),
+      responsibilities: z.string().nullable(),
+    }),
+  ),
+  processes: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      description: z.string().nullable(),
+    }),
+  ),
+  businessRequirements: z.array(brsRequirementRowSchema),
+  businessRules: z.array(
+    z.object({
+      code: z.string(),
+      statement: z.string(),
+      conditionText: z.string().nullable(),
+      approvalThreshold: z.string().nullable(),
+      sourceRefLabel: z.string(),
+    }),
+  ),
+  outstandingQuestions: z.array(
+    z.object({
+      code: z.string(),
+      title: z.string(),
+      question: z.string(),
+      severity: z.string(),
+    }),
+  ),
+});
+export type BrsDocumentContent = z.infer<typeof brsContentSchema>;
+
+export const updateArtifactSchema = z.object({
+  version: z.number().int().min(1),
+  title: z.string().trim().min(3).max(200).optional(),
+  status: z.enum(['DRAFT', 'FINALIZED']).optional(),
+  sections: z
+    .array(
+      z.object({
+        number: z.number().int(),
+        key: z.string(),
+        title: z.string(),
+        body: z.string(),
+      }),
+    )
+    .optional(),
+});
+export type UpdateArtifactInput = z.infer<typeof updateArtifactSchema>;
+
+export interface GeneratedArtifactSummary {
+  id: string;
+  projectId: string;
+  artifactType: ArtifactTypeValue;
+  title: string;
+  versionNumber: number;
+  status: 'DRAFT' | 'FINALIZED';
+  version: number;
+  approvedRequirementCount: number;
+  outstandingQuestionCount: number;
+  generatedByName: string;
+  finalizedByName: string | null;
+  finalizedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GeneratedArtifactDetail extends GeneratedArtifactSummary {
+  contentJson: BrsDocumentContent;
+}

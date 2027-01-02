@@ -206,6 +206,9 @@ export default function ProjectRequirementsPage() {
             <Plus className="h-4 w-4" />
             New Requirement
           </button>
+          <Link href={`/projects/${projectId}/artifacts`} className="btn-secondary">
+            BRS & Exports
+          </Link>
         </div>
       }
     >

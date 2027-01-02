@@ -112,8 +112,11 @@ export default function ProjectDetailPage() {
           <Link href={`/projects/${projectId}/documents`} className="btn-secondary">
             Documents
           </Link>
-          <Link href={`/projects/${projectId}/requirements`} className="btn-primary">
+          <Link href={`/projects/${projectId}/requirements`} className="btn-secondary">
             Requirements
+          </Link>
+          <Link href={`/projects/${projectId}/artifacts`} className="btn-primary">
+            BRS & Exports
           </Link>
           {isOwner && project && (
             <button type="button" onClick={toggleArchive} className="btn-secondary">

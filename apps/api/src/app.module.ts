@@ -7,6 +7,7 @@ import { GlobalRoleGuard } from './common/guards/global-role.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PrismaModule } from './common/prisma/prisma.service';
 import { StorageModule } from './common/storage/storage.adapter';
+import { ArtifactsModule } from './modules/artifacts/artifacts.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentsModule } from './modules/documents/documents.module';
@@ -35,6 +36,7 @@ import { UsersModule } from './modules/users/users.module';
     DocumentsModule,
     ExtractionModule,
     RequirementsModule,
+    ArtifactsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
