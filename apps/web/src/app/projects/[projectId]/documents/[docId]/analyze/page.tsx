@@ -71,6 +71,15 @@ export default function SplitScreenAnalyzePage() {
     void loadAll();
   }, [loadAll]);
 
+  // Auto-scroll to ?chunk=<id> when opened via a source citation link.
+  useEffect(() => {
+    const initialChunk = searchParams.get('chunk');
+    if (!loading && initialChunk && chunkRefs.current[initialChunk]) {
+      setActiveChunkId(initialChunk);
+      chunkRefs.current[initialChunk]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [loading, searchParams]);
+
   const jumpToChunk = useCallback((chunkId: string | null | undefined) => {
     if (!chunkId) return;
     setActiveChunkId(chunkId);

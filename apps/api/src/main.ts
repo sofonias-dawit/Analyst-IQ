@@ -1,4 +1,21 @@
-import 'dotenv/config';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import dotenv from 'dotenv';
+
+// Load monorepo root .env reliably whether started from repo root, apps/api, or dist/.
+const envCandidates = [
+  resolve(process.cwd(), '.env'),
+  resolve(process.cwd(), '../../.env'),
+  resolve(__dirname, '../../../.env'),
+  resolve(__dirname, '../../../../.env'),
+];
+for (const candidate of envCandidates) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate });
+    break;
+  }
+}
+
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -63,7 +80,16 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   await app.listen(env.API_PORT);
-  logger.info({ port: env.API_PORT, env: env.NODE_ENV }, 'AnalystIQ API listening');
+  logger.info(
+    {
+      apiUrl: `http://localhost:${env.API_PORT}/api/v1`,
+      swaggerUrl: env.ENABLE_SWAGGER ? `http://localhost:${env.API_PORT}/api/docs` : 'disabled',
+      webUrl: env.WEB_URL,
+      aiProvider: env.AI_PROVIDER,
+      externalAiEgress: env.AI_ALLOW_EXTERNAL_EGRESS,
+    },
+    'AnalystIQ API ready',
+  );
 }
 
 void bootstrap();
